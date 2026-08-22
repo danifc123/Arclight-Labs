@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import arxiv
+import httpx
 
 
 @dataclass
@@ -45,7 +46,8 @@ def fetch_papers(query: str, max_results: int, raw_dir: Path) -> list[PaperRecor
                 continue
 
             pdf_filename = f"{arxiv_id.replace('/', '_')}.pdf"
-            result.download_pdf(dirpath=str(raw_dir), filename=pdf_filename)
+            pdf_path = raw_dir / pdf_filename
+            _download_pdf(result.pdf_url, pdf_path)
 
             record = PaperRecord(
                 arxiv_id=arxiv_id,
@@ -53,12 +55,20 @@ def fetch_papers(query: str, max_results: int, raw_dir: Path) -> list[PaperRecor
                 authors=[author.name for author in result.authors],
                 summary=result.summary.strip(),
                 published=result.published.isoformat(),
-                pdf_path=str(raw_dir / pdf_filename),
+                pdf_path=str(pdf_path),
             )
             records.append(record)
             metadata_file.write(json.dumps(asdict(record)) + "\n")
 
     return records
+
+
+def _download_pdf(pdf_url: str, dest: Path) -> None:
+    with httpx.stream("GET", pdf_url, follow_redirects=True, timeout=30.0) as response:
+        response.raise_for_status()
+        with dest.open("wb") as f:
+            for chunk in response.iter_bytes():
+                f.write(chunk)
 
 
 def _load_existing_ids(metadata_path: Path) -> set[str]:
