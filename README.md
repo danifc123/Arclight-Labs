@@ -71,13 +71,13 @@ evaluation harness, and the frontend chat UI are being built incrementally on th
 
 ### Backend
 
-```bash
+```powershell
 cd backend
 python -m venv .venv
-.venv\Scripts\activate      # Windows
+.venv\Scripts\Activate.ps1   # PowerShell; use .venv\Scripts\activate.bat on cmd.exe
 pip install -e ".[dev,eval]"
-cp .env.example .env        # then fill in values
-python scripts/ingest.py    # fetches papers, chunks, embeds, stores in Chroma
+copy .env.example .env       # defaults work for local testing as-is
+python scripts/ingest.py     # fetches papers, chunks, embeds, stores in Chroma
 uvicorn app.main:app --reload
 ```
 
