@@ -1,9 +1,12 @@
 from functools import lru_cache
+from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from app.config import get_settings
+from app.generation.answer import AnswerStatus, Citation, generate_answer
+from app.generation.llm_client import LLMClient, build_llm_client
 from app.retrieval.vector_store import PaperVectorStore
 
 router = APIRouter()
@@ -24,14 +27,13 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     query: str
     sources: list[Source]
-    # Answer synthesis (retrieved sources -> LLM -> cited answer) is the next
-    # milestone; see app/generation. Until then this stays null rather than
-    # faking a response.
     answer: str | None = None
+    answer_status: AnswerStatus
+    citations: list[Citation] = []
 
 
 @lru_cache
-def _get_vector_store() -> PaperVectorStore:
+def get_vector_store() -> PaperVectorStore:
     settings = get_settings()
     return PaperVectorStore(
         persist_dir=settings.chroma_persist_dir,
@@ -40,9 +42,16 @@ def _get_vector_store() -> PaperVectorStore:
     )
 
 
+def get_llm_client() -> LLMClient:
+    return build_llm_client(get_settings())
+
+
 @router.post("/chat", response_model=ChatResponse)
-def chat(request: ChatRequest) -> ChatResponse:
-    store = _get_vector_store()
+def chat(
+    request: ChatRequest,
+    store: Annotated[PaperVectorStore, Depends(get_vector_store)],
+    llm: Annotated[LLMClient, Depends(get_llm_client)],
+) -> ChatResponse:
     hits = store.query(request.query, top_k=request.top_k)
     sources = [
         Source(
@@ -53,4 +62,11 @@ def chat(request: ChatRequest) -> ChatResponse:
         )
         for hit in hits
     ]
-    return ChatResponse(query=request.query, sources=sources)
+    generated = generate_answer(request.query, hits, llm)
+    return ChatResponse(
+        query=request.query,
+        sources=sources,
+        answer=generated.answer,
+        answer_status=generated.status,
+        citations=generated.citations,
+    )

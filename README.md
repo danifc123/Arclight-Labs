@@ -12,8 +12,8 @@ are not — every paper indexed is a real, publicly available arXiv paper.
 ## Why this project exists
 
 Most RAG demos stop at "it answers questions." Compass is built to answer a harder
-question: **which RAG design choices actually matter, and by how much?** The project
-ships with an evaluation harness that compares chunking strategies, embedding models,
+question: **which RAG design choices actually matter, and by how much?** The goal is
+an evaluation harness that compares chunking strategies, embedding models,
 and retrieval settings (`k`, reranking on/off) against each other on faithfulness and
 retrieval quality — not just vibes.
 
@@ -62,10 +62,27 @@ retrieval quality — not just vibes.
 
 ## Status
 
-This repository currently holds the **project skeleton** — folder structure, config,
-and the ingestion pipeline (fetch → chunk → embed → store). Retrieval, generation, the
-evaluation harness, and the frontend chat UI are being built incrementally on the
-`develop` branch. See open issues / commits for current progress.
+| Stage | State |
+|---|---|
+| Ingestion (arXiv → chunks → embeddings → ChromaDB) | Implemented; numbered reference lists are filtered out |
+| Retrieval (vector search) | Implemented |
+| Generation with cited answers (Ollama or OpenAI) | Implemented, unit tested and tried once with Ollama (llama3.1); answer quality not evaluated |
+| Reranking | Planned |
+| Evaluation harness (RAGAS) | Planned |
+| Chat UI (Next.js) | Planned; only a placeholder page exists |
+
+### Cited answers
+
+`POST /chat` returns `answer`, `citations` (label, paper, chunk and arXiv link), `sources`
+and `answer_status`:
+
+- `answered`: the answer cites at least one retrieved excerpt. Labels that point to
+  excerpts that were not retrieved are removed.
+- `no_grounded_answer`: nothing was retrieved, the model said the excerpts are not enough,
+  or it cited none of them. No answer is returned.
+- `llm_unavailable`: the model could not be reached; the sources are still returned.
+
+The citation check proves that a cited excerpt exists, not that it supports the claim.
 
 ## Getting started
 
@@ -97,7 +114,7 @@ backend/
     api/routes/     FastAPI routers (health, chat)
     ingestion/       arXiv fetch, chunking strategies, embedding
     retrieval/       vector store access, retriever
-    generation/       LLM client + prompt assembly (WIP)
+    generation/       LLM clients, prompt assembly, citation checks
     evaluation/       RAGAS-based comparison harness (WIP)
   scripts/           CLI entry points (e.g. ingest.py)
   tests/
