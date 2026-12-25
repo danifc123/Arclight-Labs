@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -22,7 +23,8 @@ class Settings(BaseSettings):
     chroma_collection_name: str = "arclight_papers"
 
     # Generation
-    llm_provider: str = "ollama"
+    llm_provider: Literal["ollama", "openai"] = "ollama"
+    llm_timeout_seconds: float = 120.0
     ollama_model: str = "llama3.1"
     ollama_base_url: str = "http://localhost:11434"
     openai_api_key: str = ""
